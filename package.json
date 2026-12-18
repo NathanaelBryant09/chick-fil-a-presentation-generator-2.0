@@ -14,7 +14,7 @@
     "sync": "node scripts/sync-embeds.js",
     "usage": "node scripts/usage-report.js",
     "test": "node scripts/sync-embeds.js --check && node --test --test-timeout=60000 tests/server.test.js tests/brand.test.js",
-    "test:browser": "node tests/app.test.cjs && node tests/team.test.cjs && node tests/look.test.cjs && node tests/interface.test.cjs",
+    "test:browser": "node tests/app.test.cjs && node tests/team.test.cjs && node tests/look.test.cjs && node tests/interface.test.cjs && node tests/claude.test.cjs",
     "test:all": "npm test && npm run test:browser"
   },
   "dependencies": {

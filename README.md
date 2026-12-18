@@ -7,7 +7,7 @@ shares one AI account safely.
 > Chick-fil-A, Inc. The Chick-fil-A name and logo belong to their owners. The logo file in `assets/` is the
 > restaurant's own and is included only so the app works for that restaurant; no license for it comes with this code.
 
-## Two ways to run it
+## Ways to run it
 
 | | Team server (best for a team) | Single file |
 |---|---|---|
@@ -28,8 +28,19 @@ and use the ready-made outlines, or paste their own Claude API key to have Claud
 account and no sign-in, so it costs the restaurant nothing. For a shared account with sign-in codes and spending
 limits, use the team server above.
 
+**Inside Claude, no key and no server:** the same page also runs as a Claude artifact (a page you open in Claude, and
+can install from the Claude desktop app as a Mac app). It notices that by itself: it looks for `window.claude`.
+Claude then writes the slides on the viewer's own Claude account, and the first request shows Claude's own
+"Give this artifact access?" question. Saving a deck file or a PowerPoint goes through Claude's save step, which asks
+to confirm. In the desktop app an **Install as an app** button appears in the header; the installed app uses the
+restaurant's logo, scaled evenly on a white tile, as its icon. A page inside Claude can't open the print window, so the
+PDF button is hidden there; use PowerPoint. An artifact starts private to the person who made it. The page carries
+the restaurant's logo and wording, so share it only with people on the team, never publicly. Each person who opens it
+uses their own Claude account.
+
 ## Using the app
-On the team server, sign in first. As a single file, open `index.html` in Chrome or Edge; nothing to install.
+On the team server, sign in first. As a single file, open `index.html` in Chrome or Edge; nothing to install. Inside
+Claude, just open it.
 
 1. Pick a situation (training, shift huddle, catering pitch, ...).
 2. Tell it about the presentation, then choose slide count, tone and audience.
@@ -50,7 +61,8 @@ Ctrl+Shift+Z) cover every change, including a delete or starting a new deck.
 move to another computer (the file includes the description you typed, so the check can tell which numbers were yours).
 
 **On the team server** Claude writes the slides with the team's account, and each person's deck and form are
-kept apart in the browser even on a shared computer. **As a single file**, add your own Claude API key in
+kept apart in the browser even on a shared computer. **Inside Claude** it writes them with your own Claude account,
+so there is no key to enter and each deck counts toward your own Claude usage. **As a single file**, add your own Claude API key in
 Brand & AI settings (then **Check key**); it is stored only in that browser and sent only to Anthropic, so don't
 enter it on a shared computer. With no key at all you still get a complete starter deck for the situation, with
 `[brackets]` where the restaurant's own details go. Text that is too long shrinks to fit, and a warning appears
@@ -103,7 +115,8 @@ install it (free) on the presenting computer or PowerPoint will substitute its d
 This tool does not make anything official: decks must not say or imply that Chick-fil-A, Inc. approved them.
 
 ## Tests
-Five suites, about 500 checks in all. None needs an API key: a fake Anthropic server stands in for the real one.
+Six suites, about 570 checks in all. None needs an API key or a Claude account: a fake Anthropic server and a fake
+`window.claude` stand in for the real ones.
 
 | Command | What it covers |
 |---|---|
@@ -112,6 +125,7 @@ Five suites, about 500 checks in all. None needs an API key: a fake Anthropic se
 | `node tests/team.test.cjs` | Team mode in a browser (92 checks): sign-in screen, generating through the server, Stop, error messages, limits, expired sessions, sign-out, separate saved work, exports under the strict security policy. |
 | `node tests/look.test.cjs` | The slides in a browser (70 checks): official colors, contrast ratios, every layout's structure and spacing, Steps and Cards editing, long text, every starter deck fits, and the contents of the downloaded PowerPoint file. |
 | `node tests/interface.test.cjs` | The builder's own interface in a browser (64 checks): the site's button, tag, field, card, footer and dialog styles, contrast of every word in every state, keyboard focus, message colors, no emoji, sizes from phone to desktop, 44px touch targets, the PDF, and the sign-in screen. |
+| `node tests/claude.test.cjs` | The page inside Claude, against a fake `window.claude` (52 checks): Claude writing and rewriting a deck, odd answers and every error in plain words, Stop, no Claude available, saving through Claude's save step, install as an app and its icon, keeping your place when the page reloads, and a normal browser unchanged. |
 
 The browser suites need Playwright (`npm i -D playwright`, `npx playwright install chromium`).
 
@@ -134,6 +148,13 @@ render.yaml           one-click deploy to Render
 - Personal-key mode calls Anthropic straight from the browser (`dangerouslyAllowBrowser`) with the SDK pinned to
   1.22.0 from esm.sh, loaded only when it is needed. pptxgenjs 3.12.0 comes from jsDelivr and Nunito from Google
   Fonts; the server's security policy allows exactly those.
+- Inside Claude the page uses Claude's page abilities, each found with `await window.claude.use(name)` and never
+  assumed (any of them can be `null`): `sample` (ask the viewer's own Claude; there is no system prompt there, so the
+  writing rules, the answer format and the request travel in one message), `downloads` (save a file, with a
+  confirmation) and `desktop` (install as an app, and set the installed app's icon). A normal browser, GitHub Pages
+  and the team server have none of them and behave exactly as before. Inside Claude the page can't use esm.sh or
+  `fetch` to other hosts, so the Anthropic SDK isn't loaded there; scripts and fonts stay on hosts its sandbox allows
+  (jsDelivr and Google Fonts are). The abilities are declared on the artifact, not in the file.
 - After editing `prompts/system.txt`, `shared/brand-check.js` or `shared/starters.js`, run `npm run sync`. It copies
   them into marked blocks in `index.html` (a test fails if they are stale). Never edit those blocks by hand. The
   JSON schemas exist in `index.html` and `server/prompts.js`; a test compares them.

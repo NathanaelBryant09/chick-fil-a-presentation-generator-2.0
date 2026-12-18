@@ -103,5 +103,30 @@ nothing invented. Four pieces work together, and they must stay in step:
   and run `node tests/team.test.cjs`, which fails on any policy violation.
 - Limits and the spending cap are counted per server instance, so keep it at one instance.
 - Run all tests before pushing: `npm test`, `node tests/app.test.cjs`, `node tests/team.test.cjs`,
-  `node tests/look.test.cjs`, `node tests/interface.test.cjs`.
+  `node tests/look.test.cjs`, `node tests/interface.test.cjs`, `node tests/claude.test.cjs`.
   (Playwright is preinstalled in cloud sessions; do not install another copy.)
+
+## Running inside Claude (the page as a Claude artifact)
+The same `index.html` also runs as a Claude artifact (opened in Claude, or installed as a Mac app from the Claude
+desktop app). Nothing about the other modes changes, so keep these rules:
+- Feature-detect, never assume. The page is "inside Claude" only if `typeof window.claude?.use === "function"`. Each
+  ability is `await window.claude.use(name)` and may be `null`: `sample` (ask the viewer's own Claude), `downloads`
+  (save a file) and `desktop` (install as an app, set the installed app's icon). Where an ability is missing, say so
+  in plain words and fall back (no `sample` still gives the ready-made starter outline).
+- Inside Claude there is no esm.sh and no `fetch` to other hosts, so the Anthropic SDK is not loaded and no API key
+  is asked for. AI goes through `sample`, which has no system prompt: the writing rules, the answer format and the
+  request travel in one message (`runSample`). Use `sample.json` when it exists and fall back to `sample` and our own
+  tolerant parsing; never retry from a loop, always `cache: false`, always give Stop an `AbortController`.
+- A page inside Claude can't start a download or open the print window. Files leave through `downloads.save`
+  (`saveFile`), and the PDF button is hidden there; PowerPoint is the way to print.
+- The abilities (`sample`, `downloads`, `desktop`) are declared on the artifact in Claude, not in the file. Declare an
+  ability before publishing code that uses it. The page also needs a `<meta name="claude:search">` tag right after
+  `<title>`; keep it.
+- The installed app's icon is the restaurant's logo, scaled evenly (never stretched or cropped) on a white tile, under
+  256 KB. That follows the logo rule above.
+- The page carries the restaurant's logo and wording. An artifact starts private to its owner; leave it that way unless
+  the owner asks otherwise (sharing is their choice, in Claude, and is for the team, never public). When you tell people
+  about it say it was "created" or "updated", never "published". Don't put the artifact's link in this public repository.
+- `tests/claude.test.cjs` replaces `window.claude` with a small fake that records every call. A change to what the
+  page asks Claude or how it saves must keep it passing. A fake can't show real Claude's wording, the consent
+  question or the install flow, so look at the real thing after a change that touches them.

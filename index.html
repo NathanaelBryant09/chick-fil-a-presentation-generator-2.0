@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Presentation builder</title>
+<meta name="claude:search" content="A presentation builder for restaurant teams, also known as a slide deck maker. A person picks a situation such as a shift huddle, training or catering pitch, describes the talk, and gets a finished deck with headlines, steps, cards and speaker notes. They edit any text, check the wording against a short set of writing rules, and save the deck or download it as PowerPoint. It looks like a clean web app in red, blue and white with large slide previews.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -268,7 +269,9 @@ footer .name{font-size:16px;font-weight:800;color:var(--ui-blue)}
 footer .fine{flex:1 1 320px;font-size:14px;line-height:1.5;color:var(--text-secondary)}
 footer nav{display:flex;gap:20px;font-size:14px}
 body:not(.team) .team-only{display:none}
-body.team .standalone-only{display:none}
+body.team .standalone-only,body.claude .standalone-only{display:none}
+.claude-only{display:none}
+body.claude .claude-only{display:block}
 
 /* ---------- Slide canvas: 1280x720, scaled to fit ---------- */
 .stage{width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:12px;border:1px solid var(--border);box-shadow:var(--shadow-card)}
@@ -411,6 +414,7 @@ body.team .standalone-only{display:none}
   </div>
   <div class="spacer"></div>
   <div class="whoami" id="whoamiBox" hidden><span>Signed in as <strong id="whoami"></strong></span><button class="linkish" id="signOutBtn" type="button">Sign out</button></div>
+  <button class="btn sm" id="installBtn" type="button" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Install as an app</button>
   <button class="btn ghost sm" id="settingsBtn" type="button" data-settings><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg>Brand &amp; AI settings</button>
 </header>
 
@@ -453,6 +457,7 @@ body.team .standalone-only{display:none}
         <p class="note">The key is saved only in this browser and sent only to Anthropic. Anyone using this computer's browser profile could use it, so don't enter a key on a shared computer. Without a key you get an outline to fill in instead of AI-written slides.</p>
       </div>
       <p class="note team-only">AI is provided by your team's shared account, so you don't need an API key. Your decks stay in this browser unless you save or download them.</p>
+      <p class="note claude-only">Claude writes your slides using your own Claude account, so you don't need an API key. Your decks stay in this window unless you save or download them.</p>
       <label for="effort">AI quality vs speed</label>
       <select id="effort"><option value="low">Fastest</option><option value="medium" selected>Balanced</option><option value="high">Most thorough</option></select>
       <label for="footer">Footer text (bottom left of each slide)</label>
@@ -590,6 +595,20 @@ const icon = name => `<svg class="ic" aria-hidden="true" focusable="false"><use 
    When this page is served by the team server, AI requests go through it and nobody needs an API
    key. Opened as a plain file, or from any other host, the page works on its own as before.
    ================================================================= */
+/* =================================================================
+   Inside Claude (optional)
+   Opened as a Claude artifact, this page can use three things Claude lends it: asking Claude on the viewer's own
+   account (so no API key and no server), saving a file, and installing itself as a desktop app. Anywhere else
+   window.claude doesn't exist, none of this runs, and the page works exactly as it always has.
+   ================================================================= */
+const IN_CLAUDE = typeof window.claude?.use === "function";
+const caps = { sample: null, downloads: null, desktop: null };   // filled in as Claude answers; null means "not available here"
+let booted = false;                                              // the rest of the script has finished starting up
+const capsReady = !IN_CLAUDE ? Promise.resolve() : Promise.all(Object.keys(caps).map(name =>
+  Promise.resolve().then(() => window.claude.use(name)).then(v => { caps[name] = v ?? null; }, () => { caps[name] = null; })
+)).then(() => { if (booted) claudeCapsChanged(); });
+if (IN_CLAUDE) document.body.classList.add("claude");
+
 const team = { server: false, authed: false, name: "" };
 // Each person's saved deck and form are kept apart, so a shared computer doesn't mix them up.
 const U = k => (team.server && team.name ? `u.${team.name.toLowerCase()}.` : "") + k;
@@ -654,7 +673,7 @@ $("signOutBtn").onclick = async () => {
   location.reload();
 };
 {
-  const probe = await probeSession();
+  const probe = IN_CLAUDE ? { mode: "standalone" } : await probeSession();   // inside Claude there is no team server
   team.server = probe.mode !== "standalone";
   if (probe.mode === "authed"){ team.authed = true; team.name = probe.name; }
   applyTeamUi();
@@ -710,15 +729,19 @@ $("clearLogo").onclick = () => { brand.logo = DEFAULT_LOGO; store.del("logo"); $
 document.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => { $("settings").open = true; $("settings").scrollIntoView({behavior:"smooth"}); ($("apiKey").offsetParent ? $("apiKey") : $("effort")).focus({preventScroll:true}); });
 
 const hasKey = () => !!$("apiKey").value.trim();
-const canUseAI = () => team.server ? team.authed : hasKey();
+const canUseAI = () => team.server ? team.authed : IN_CLAUDE ? !!caps.sample : hasKey();
 function updateMode(){
   $("modeNote").textContent = team.server
     ? "Claude writes each slide from what you tell it, using your team's shared account. Most presentations take 30 to 90 seconds."
+    : IN_CLAUDE
+      ? (caps.sample
+          ? "Claude writes each slide from what you tell it, using your own Claude account. The first time, Claude asks if you'd like to allow that. Most presentations take a minute or two."
+          : "Claude can't write slides in this view, so you'll get a ready-made outline in the restaurant's voice, with [brackets] where your details go. Open the presentation builder in the Claude app to have Claude write every slide.")
     : hasKey()
       ? "Claude writes each slide from what you tell it. Most presentations take 30 to 90 seconds."
       : "No API key yet, so you'll get a ready-made outline in the restaurant's voice, with [brackets] where your details go. Add a key in Brand & AI settings and Claude will write every slide for you.";
-  document.querySelectorAll('[data-act="rewrite"]').forEach(b => b.title = canUseAI() ? "Rewrite this slide with AI" : "Add an API key in settings to use this");
-  if (!team.server && hasKey()) loadSdk().catch(() => {});   // warm up in the background so the first request isn't delayed
+  document.querySelectorAll('[data-act="rewrite"]').forEach(b => b.title = canUseAI() ? "Rewrite this slide with AI" : IN_CLAUDE ? "Claude can't write slides in this view" : "Add an API key in settings to use this");
+  if (!team.server && !IN_CLAUDE && hasKey()) loadSdk().catch(() => {});   // warm up in the background so the first request isn't delayed
 }
 
 $("checkKey").onclick = async () => {
@@ -1581,11 +1604,58 @@ async function runTeam(route, message, onSlides){
   return result;
 }
 
-// One AI request, through the team server or straight to Anthropic with a personal key.
+// Inside Claude: ask the viewer's own Claude through the page's "sample" ability. There is no system prompt or
+// answer-shape option there, so the writing rules and the shape of the answer travel in the message itself.
+function parseModelJson(text){
+  const t = String(text ?? "").trim();
+  for (const candidate of [t, (t.match(/```(?:json)?\s*([\s\S]*?)```/) || [])[1], t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)]){
+    if (!candidate) continue;
+    try { const value = JSON.parse(candidate); if (value && typeof value === "object") return value; } catch { /* try the next way of reading it */ }
+  }
+  throw new FriendlyError("Claude's answer couldn't be read. Please try again.", "bad_output");
+}
+function sampleProblem(e, ctl){
+  if (ctl.signal.aborted || e?.code === "cancelled") return stoppedError();
+  const problem = (message, code = e?.code || "claude") => new FriendlyError(message, code);
+  switch (e?.code){
+    case "not_granted": return problem("You chose not to let this page ask Claude. Reload the page and choose Allow to have Claude write slides.");
+    case "sampling_disabled": return problem("Claude isn't turned on for this account, so it can't write slides here.");
+    case "not_declared": case "capability_disabled": case "capability_removed": return problem("Claude can't write slides in this view. Open the presentation builder in the Claude app.", "no_sample");
+    case "rate_limited": return problem(e.reason === "usage_limit" ? "You've reached your Claude usage limit for now. Try again later." : "Claude is getting a lot of requests. Wait a minute and try again.");
+    case "session_expired": return problem("Your Claude sign-in ended. Sign in to Claude again, then try again.");
+    case "refused": return problem("Claude declined this request. Try rewording the description.");
+    case "empty_completion": return problem("Claude didn't write anything. Try again, or shorten the description.");
+    case "prompt_too_large": return problem("That description is too long. Shorten it and try again.");
+    case "invalid_json": return problem("Claude's answer couldn't be read, or was cut off before it finished. Try again, or ask for fewer slides.", "bad_output");
+    default: return problem("Claude had a problem and couldn't finish. Try again in a minute.", "upstream_error");
+  }
+}
+async function runSample(system, user, schema, onText){
+  const sample = caps.sample;
+  if (!sample) throw new FriendlyError("Claude can't write slides in this view. Open the presentation builder in the Claude app.", "no_sample");
+  const ctl = new AbortController();
+  active = { abort(){ ctl.abort(); } };
+  const prompt = `${system}\n\nREPLY FORMAT\nReply with only one JSON object that matches this JSON Schema: no code fence, no notes, nothing before or after it. Every field listed as required must be present.\n${JSON.stringify(schema)}\n\nTHE REQUEST\n${user}`;
+  const options = { modelTier: "default", effort: $("effort").value, cache: false, signal: ctl.signal, onText: ({ text }) => onText?.(text) };
+  try {
+    if (typeof sample.json === "function"){
+      try { return await sample.json(prompt, options); }   // the platform tells Claude the reply is machine-read, and reads it tolerantly
+      catch (e){ if (e?.code !== "capability_removed") throw e; }   // an older Claude app has no JSON reader: read the plain answer ourselves
+    }
+    const { text, truncated } = await sample(prompt, options);
+    if (truncated) throw new FriendlyError("Claude's answer was cut off before it finished. Try fewer slides.", "too_long");
+    return parseModelJson(text);
+  } catch (e){
+    throw e?.friendly ? e : sampleProblem(e, ctl);
+  }
+}
+
+// One AI request, through the team server, inside Claude, or straight to Anthropic with a personal key.
 // onSlides(n) reports how many slides have been written so far (decks only).
 function askAI(kind, message, schema, onSlides){
   if (team.server) return runTeam(kind === "deck" ? "/api/generate" : "/api/rewrite", message, onSlides);
-  return runClaude(SYSTEM, message, schema, text => onSlides?.((text.match(/"layout"\s*:/g) || []).length));
+  const progress = text => onSlides?.((text.match(/"layout"\s*:/g) || []).length);
+  return IN_CLAUDE ? runSample(SYSTEM, message, schema, progress) : runClaude(SYSTEM, message, schema, progress);
 }
 
 // Problems we expect and explain to the person (Stop, limits, sign-in) are not worth a console error.
@@ -1671,6 +1741,7 @@ function setBusy(on){
 $("genBtn").onclick = async () => {
   if (active){ active.abort(); return; }
   if (team.server && !team.authed){ showLogin("Please sign in to continue."); return; }
+  if (IN_CLAUDE) await Promise.race([capsReady, new Promise(r => setTimeout(r, 12000))]);   // Claude tells the page what it may do within a moment of loading
   const prompt = $("prompt").value.trim();
   if (canUseAI() && !prompt){ setStatus("Describe the presentation first, then press Generate.", true); $("prompt").focus(); return; }
   if (!canUseAI()){
@@ -2041,7 +2112,7 @@ host.addEventListener("click", e => {
   if (act === "removeitem") commit(() => { const sl = deck.slides[i]; if (sl.bullets.length > 2){ sl.bullets.pop(); alignItems(sl); } });
   if (act === "rewrite"){
     if (team.server && !team.authed){ showLogin("Please sign in to continue."); return; }
-    if (!canUseAI()){ setStatus("Rewriting a slide uses AI. Add an API key in Brand & AI settings first.", true); return; }
+    if (!canUseAI()){ setStatus(IN_CLAUDE ? "Claude can't write slides in this view. Open the presentation builder in the Claude app to rewrite a slide." : "Rewriting a slide uses AI. Add an API key in Brand & AI settings first.", true); return; }
     openRewrite = openRewrite === i ? -1 : i; render();
   }
   if (act === "rewrite-go") rewriteSlide(i, host.querySelector(`#rw${i}`).value.trim());
@@ -2058,11 +2129,20 @@ $("newBtn").onclick = () => {
   $("prompt").focus();
 };
 const fileName = ext => ((deck?.title || "presentation").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "presentation") + ext;
-$("saveBtn").onclick = () => {
+// Gives the person a file. Inside Claude a page can't start a download itself: it asks Claude's "downloads" ability,
+// which shows the person a confirmation. Anywhere else this is an ordinary browser download.
+async function saveFile(blob, name){
+  if (!IN_CLAUDE){ triggerDownload(blob, name); return "saved"; }
+  if (!caps.downloads) return "unavailable";
+  try { await caps.downloads.save({ filename: name, data: blob }); return "saved"; }
+  catch (e){ return e?.code === "declined" ? "declined" : "failed"; }
+}
+const saveProblem = result => result === "declined" ? setStatus("Nothing was saved.")
+  : setStatus(result === "unavailable" ? "This view can't save files. Open the presentation builder in the Claude app to save." : "Couldn't save the file. Please try again.", true);
+$("saveBtn").onclick = async () => {
   const blob = new Blob([JSON.stringify({ app:"presentation-builder", version:1, deck }, null, 2)], { type:"application/json" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: fileName(".deck.json") });
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  setStatus("Saved a deck file. Open it here later to keep editing.", "ok");
+  const result = await saveFile(blob, fileName(".deck.json"));
+  if (result === "saved") setStatus("Saved a deck file. Open it here later to keep editing.", "ok"); else saveProblem(result);
 };
 $("openBtn").onclick = () => $("openFile").click();
 $("openFile").addEventListener("change", async e => {
@@ -2305,18 +2385,80 @@ $("pptxBtn").onclick = async () => {
       }
       blob = await zip.generateAsync({ type:"blob", mimeType:MIME, compression:"DEFLATE" });
     } else blob = new Blob([built], { type:MIME });
-    triggerDownload(blob, fileName(".pptx"));
-    setStatus("PowerPoint downloaded. For the best match, install the free Nunito font on the computer you present from.", "ok");
+    const saved = await saveFile(blob, fileName(".pptx"));
+    if (saved === "saved") setStatus(`PowerPoint ${IN_CLAUDE ? "saved" : "downloaded"}. For the best match, install the free Nunito font on the computer you present from.`, "ok");
+    else saveProblem(saved);
   } catch (e) {
     console.error(e); setStatus("Couldn't build the PowerPoint file: " + (e.message || e), true);
   } finally { btn.disabled = !deck; }
 };
 
 /* =================================================================
+   Inside Claude: what this view can do, installing as an app, and keeping your place
+   ================================================================= */
+// Called once the page has started and again whenever Claude has told it what it may use.
+async function claudeCapsChanged(){
+  if (!IN_CLAUDE) return;
+  updateMode();
+  $("pdfBtn").hidden = true;   // a page inside Claude can't open the print window; PowerPoint does the job
+  const install = caps.desktop?.install;
+  let state = "unavailable";
+  try { state = install ? await install.state() : "unavailable"; } catch { /* leave it hidden */ }
+  const canOpen = state === "installed" && typeof install?.open === "function";
+  $("installBtn").hidden = !(state === "available" || canOpen);
+  $("installBtn").lastChild.textContent = canOpen ? "Open the app" : "Install as an app";
+  if (caps.desktop?.fs) setAppIcon();   // inside the installed app's own window
+}
+$("installBtn").onclick = async () => {
+  const install = caps.desktop?.install; if (!install) return;
+  try {
+    const opening = (await install.state()) === "installed" && typeof install.open === "function";
+    const result = await (opening ? install.open() : install.request());
+    if (result === "installed") setStatus("Claude is installing the app. When it's done, look for \"Presentation builder\" in your apps.", "ok");
+    else if (result === "failed" || result === "unavailable") setStatus("Couldn't install the app from here. Try the Install option in the Claude app's menu for this page.", true);
+  } catch { setStatus("Couldn't install the app from here. Try the Install option in the Claude app's menu for this page.", true); }
+  claudeCapsChanged();
+};
+// The installed app gets its own icon: the restaurant's logo, scaled evenly (never stretched or cropped) on a white tile.
+let iconSet = false;
+async function setAppIcon(){
+  if (iconSet) return; iconSet = true;
+  try {
+    const img = new Image(); img.src = brand.logo; await img.decode();
+    const draw = size => {
+      const c = document.createElement("canvas"); c.width = c.height = size;
+      const g = c.getContext("2d"), s = size / 512, x = 48 * s, w = 416 * s, r = 94 * s;
+      g.shadowColor = "rgba(0,0,0,.22)"; g.shadowBlur = 14 * s; g.shadowOffsetY = 6 * s;
+      g.fillStyle = "#fff"; g.beginPath();
+      g.moveTo(x + r, x); g.arcTo(x + w, x, x + w, x + w, r); g.arcTo(x + w, x + w, x, x + w, r); g.arcTo(x, x + w, x, x, r); g.arcTo(x, x, x + w, x, r); g.closePath(); g.fill();
+      g.shadowColor = "transparent";
+      const fit = Math.min(300 * s / img.naturalWidth, 300 * s / img.naturalHeight), iw = img.naturalWidth * fit, ih = img.naturalHeight * fit;
+      g.drawImage(img, (size - iw) / 2, (size - ih) / 2, iw, ih);
+      return c.toDataURL("image/png");
+    };
+    let url = draw(512); if (url.length > 300000) url = draw(256);   // Claude takes icons under 256 KB
+    await caps.desktop.app.dock.setIcon(url);
+  } catch (e){ console.warn("Couldn't set the app icon", e); }
+}
+
+/* =================================================================
    Start
    ================================================================= */
 applyBrand(); refreshLogo(); updateMode(); updateUndo();
 if (deck) setStatus(`Welcome back. Your last deck, "${deck.title}", was restored.`);
+booted = true; claudeCapsChanged();
+
+// Inside Claude, publishing a new version reloads the page. Hand Claude what the person was doing so it comes back.
+if (IN_CLAUDE && window.claude?.hot){
+  const hot = window.claude.hot, fields = ["prompt", "count", "tone", "audience"];
+  hot.snapshot?.(() => ({ deck, situation, form: Object.fromEntries(fields.map(id => [id, $(id).value])) }));
+  hot.ready?.(d => {
+    if (!d || typeof d !== "object") return;
+    for (const id of fields) if (typeof d.form?.[id] === "string") $(id).value = d.form[id];
+    if (d.situation && SITUATIONS[d.situation]) [...$("situations").children].find(c => c.textContent === d.situation)?.click();
+    if (d.deck && !deck){ try { deck = normalizeDeck(d.deck); save(); render(); } catch { /* a snapshot that can't be read is ignored */ } }
+  });
+}
 
 </script>
 </body>
