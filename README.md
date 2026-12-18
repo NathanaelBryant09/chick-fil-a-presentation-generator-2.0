@@ -20,6 +20,14 @@ in the host's settings, run `npm start`, and share the address. The page detects
 see a sign-in screen instead of an API-key box. Full, plain-language steps (including a one-click Render
 blueprint) are in **[docs/deploy.md](docs/deploy.md)**.
 
+**A free web address, no server:** this repository can publish the single-file app with GitHub Pages. On GitHub open
+**Settings → Pages**, under **Build and deployment** choose **Deploy from a branch**, pick `main` and the `/ (root)`
+folder, and click **Save**. A minute or two later the app is at `https://<github-name>.github.io/<repository-name>/`
+(the empty `.nojekyll` file tells GitHub to publish the files exactly as they are). Anyone with that address can open it
+and use the ready-made outlines, or paste their own Claude API key to have Claude write the slides. There is no shared
+account and no sign-in, so it costs the restaurant nothing. For a shared account with sign-in codes and spending
+limits, use the team server above.
+
 ## Using the app
 On the team server, sign in first. As a single file, open `index.html` in Chrome or Edge; nothing to install.
 
