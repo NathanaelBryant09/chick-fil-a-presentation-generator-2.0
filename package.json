@@ -1,0 +1,23 @@
+{
+  "name": "presentation-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Prompt-to-presentation web app, with an optional team server that holds one shared Anthropic API key.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "make-code": "node scripts/make-code.js",
+    "sync": "node scripts/sync-embeds.js",
+    "usage": "node scripts/usage-report.js",
+    "test": "node scripts/sync-embeds.js --check && node --test --test-timeout=60000 tests/server.test.js tests/brand.test.js",
+    "test:browser": "node tests/app.test.cjs && node tests/team.test.cjs && node tests/look.test.cjs && node tests/interface.test.cjs",
+    "test:all": "npm test && npm run test:browser"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0"
+  }
+}

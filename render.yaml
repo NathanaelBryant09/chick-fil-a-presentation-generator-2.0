@@ -1,0 +1,26 @@
+# Deploys the team server on Render (https://render.com). Step-by-step: docs/deploy.md
+services:
+  - type: web
+    name: presentation-builder
+    runtime: node
+    plan: starter            # Free plans sleep after 15 idle minutes; "starter" stays awake. Change to "free" to try it out.
+    # Keep this at ONE instance: sign-in lockouts, hourly limits and the spending cap are counted per instance.
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ANTHROPIC_API_KEY
+        sync: false          # Render asks you for this when you create the service
+      - key: ACCESS_CODES
+        sync: false          # Name:code pairs, e.g. Maria:k7m2-q9xd-r4tw,Jordan:a9zg-krdb-pdj5
+      - key: SESSION_SECRET
+        generateValue: true
+    # Optional: keep the spending record across restarts (needs a paid plan).
+    # Uncomment these two blocks, and add DATA_DIR=/var/data to the envVars above.
+    # disk:
+    #   name: data
+    #   mountPath: /var/data
+    #   sizeGB: 1
