@@ -4,6 +4,12 @@ This repo is a prompt-to-presentation web app for a restaurant team: a single-fi
 front end (`index.html`) plus an optional team server (`server/`) that holds one shared
 Anthropic API key. See `README.md` and `docs/deploy.md`.
 
+## This repository is public
+Anyone on the internet can read it, so never commit anything private: no API keys, access codes or PINs; no names,
+records or personal details of Team Members or Guests; no notes taken from the restaurant's internal systems (the old
+notes on the restaurant's training tracker stay in the original private repository only); and no personal email
+addresses. Commits should carry a no-reply address. The README says at the top that the tool is unofficial; keep that.
+
 ## Brand rules apply to every presentation and every change
 - Follow `docs/brand-brief.md` for all slide design, AI writing rules and app UI.
   The owner may add more guideline files to `docs/`; read all of them. Where

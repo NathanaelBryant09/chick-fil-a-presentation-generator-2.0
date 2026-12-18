@@ -60,10 +60,10 @@ Codes need at least 8 letters or digits. Capital letters, spaces and hyphens don
 ## Step 3. Deploy on Render
 
 1. Create a Render account (**Sign up with GitHub** is the easiest). In the [Render dashboard](https://dashboard.render.com)
-   choose **New → Blueprint**. The repository is private, so when Render asks which repositories it may see, choose
-   **Only select repositories** and tick `chick-fil-a-presentation-generator`. Then click **Connect** next to it.
-   (If the repository isn't listed, open [github.com/apps/render/installations/new](https://github.com/apps/render/installations/new)
-   to give the Render app access to it.)
+   choose **New → Blueprint**, find the `chick-fil-a-presentation-generator-2.0` repository and click **Connect** next to
+   it. If Render asks which repositories it may see, choose **Only select repositories** and tick that one. (If it isn't
+   listed, open [github.com/apps/render/installations/new](https://github.com/apps/render/installations/new) to give the
+   Render app access to it.)
 2. Give the Blueprint a name and leave the branch as `main`. Render reads `render.yaml` and asks for two values:
    - `ANTHROPIC_API_KEY`: the key from step 1.
    - `ACCESS_CODES`: the line from step 2.
